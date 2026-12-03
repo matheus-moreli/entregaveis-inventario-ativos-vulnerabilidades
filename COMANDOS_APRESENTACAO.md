@@ -2,53 +2,71 @@
 
 **Inventário de Ativos e Vulnerabilidades | UFU | 2026/2**
 
-Sequência de comandos para demonstrar a implantação, a persistência, a interface interativa e a validação automatizada do sistema. Os comandos no servidor utilizam o contêiner existente, sem interromper o serviço HTTP.
+## 1. Comandos essenciais
 
-## 1. Acesso ao servidor
-
-Conexão remota via SSH, a partir do PowerShell.
+### 1.1. Acesso ao servidor
 
 ```powershell
 ssh 12621CBS217@10.0.99.150
 ```
 
-## 2. Contêiner e tempo de atividade
-
-Listagem da instância em execução, com imagem, porta, estado e tempo de atividade.
+### 1.2. Container e tempo de atividade
 
 ```bash
 sudo docker ps --filter name=trab02_2026_2_12621cbs217
 ```
 
-## 3. Funcionamento contínuo
-
-Horário de início (UTC), estado de execução, contador de reinicializações e saúde do contêiner.
+### 1.3. Saúde e tempo de atividade da aplicação
 
 ```bash
-sudo docker inspect -f 'Inicio: {{.State.StartedAt}} | Ativo: {{.State.Running}} | Reinicios: {{.RestartCount}} | Saude: {{.State.Health.Status}}' trab02_2026_2_12621cbs217
+curl http://127.0.0.1:2217/saude
 ```
 
-Horário atual do servidor para comparação:
+### 1.4. Início, reinicializações e saúde do container
 
 ```bash
-date -u
+sudo docker inspect -f '{{.State.StartedAt}} | Reinicios: {{.RestartCount}} | {{.State.Health.Status}}' trab02_2026_2_12621cbs217
 ```
 
-Identificação da instância e da imagem implantada:
+### 1.5. Interface interativa
 
 ```bash
-sudo docker inspect -f 'ID={{.Id}} Imagem={{.Config.Image}} SHA={{.Image}}' trab02_2026_2_12621cbs217
+sudo docker exec -it trab02_2026_2_12621cbs217 python app.py
 ```
 
-## 4. Disponibilidade do serviço HTTP
-
-Consulta à rota de saúde na porta 2217.
+### 1.6. Interface com dependências de testes
 
 ```bash
-curl -fsS http://127.0.0.1:2217/saude
+sudo docker exec -it -e PYTHONPATH=/tmp/inventario-testes trab02_2026_2_12621cbs217 python app.py
 ```
 
-## 5. Persistência dos dados
+### 1.7. Todos os testes automatizados
+
+```bash
+sudo docker exec -it -e PYTHONPATH=/tmp/inventario-testes trab02_2026_2_12621cbs217 python -m pytest -v
+```
+
+Os itens 1.6 e 1.7 pressupõem que as dependências de desenvolvimento estejam disponíveis (seção 2). Encerre a interface pelo menu antes de executar outro comando no terminal.
+
+---
+
+## 2. Preparação dos testes
+
+Instalação das dependências de desenvolvimento, caso ainda não estejam disponíveis. Requer acesso ao índice de pacotes e não reinicia o container.
+
+```bash
+sudo docker exec -it trab02_2026_2_12621cbs217 python -m pip install --target /tmp/inventario-testes -r /app/requirements-dev.txt
+```
+
+Verificação das bibliotecas:
+
+```bash
+sudo docker exec -e PYTHONPATH=/tmp/inventario-testes trab02_2026_2_12621cbs217 python -c "import pytest,numpy; print('Pytest:',pytest.__version__,'NumPy:',numpy.__version__)"
+```
+
+---
+
+## 3. Persistência dos dados
 
 Identificação do volume associado ao diretório de dados da aplicação.
 
@@ -64,71 +82,38 @@ sudo docker exec trab02_2026_2_12621cbs217 ls -lh /app/dados/inventario.json
 
 A persistência é mantida quando o volume é preservado e reutilizado.
 
-## 6. Dependências de testes
+## 4. Verificações complementares
 
-A imagem de produção contém as dependências de execução. As dependências de desenvolvimento podem ser instaladas separadamente, em um diretório temporário, sem reiniciar o serviço. Esta instalação é necessária apenas quando ainda não realizada e depende de acesso ao índice de pacotes.
-
-```bash
-sudo docker exec -it trab02_2026_2_12621cbs217 python -m pip install --target /tmp/inventario-testes -r /app/requirements-dev.txt
-```
-
-Verificação das bibliotecas instaladas:
+Horário UTC do servidor:
 
 ```bash
-sudo docker exec -e PYTHONPATH=/tmp/inventario-testes trab02_2026_2_12621cbs217 python -c "import pytest,numpy; print('Pytest:',pytest.__version__,'NumPy:',numpy.__version__)"
+date -u
 ```
 
-## 7. Interface interativa
-
-Execução da aplicação dentro do contêiner, com acesso às dependências de testes.
+Identificação da imagem:
 
 ```bash
-sudo docker exec -it -e PYTHONPATH=/tmp/inventario-testes trab02_2026_2_12621cbs217 python app.py
+sudo docker inspect -f 'ID={{.Id}} Imagem={{.Config.Image}} SHA={{.Image}}' trab02_2026_2_12621cbs217
 ```
 
-Funcionalidades: equipamentos, vulnerabilidades, dependências, análise matemática e simulações, diagnóstico e testes. A análise de risco utiliza b = F·Mv e (I − A)x = b.
-
-O menu pode ser encerrado sem interromper o serviço HTTP. As simulações permitem avaliar cenários sem gravar alterações na base.
-
-Execução apenas da interface, sem as dependências temporárias:
-
-```bash
-sudo docker exec -it trab02_2026_2_12621cbs217 python app.py
-```
-
-## 8. Testes automatizados
-
-Após encerrar o menu interativo, execute a suíte diretamente no terminal.
-
-### 8.1. Suíte completa — detalhada
-
-```bash
-sudo docker exec -it -e PYTHONPATH=/tmp/inventario-testes trab02_2026_2_12621cbs217 python -m pytest -v
-```
-
-Exibe cada caso e seu resultado. A validação documentada registrou 101 testes aprovados; a execução atual fornece o resultado atualizado.
-
-### 8.2. Suíte completa — resumida
+Testes resumidos:
 
 ```bash
 sudo docker exec -it -e PYTHONPATH=/tmp/inventario-testes trab02_2026_2_12621cbs217 python app.py --testes
 ```
 
-Executa a suíte pelo ponto de entrada da aplicação.
-
-### 8.3. Listagem de casos
+Listagem dos testes sem execução:
 
 ```bash
 sudo docker exec -it -e PYTHONPATH=/tmp/inventario-testes trab02_2026_2_12621cbs217 python -m pytest --collect-only -q
 ```
 
-Identifica os testes disponíveis sem executá-los.
 
-## 9. Testes por componente
+## 5. Testes por componente
 
 Cada arquivo pode ser executado independentemente.
 
-### 9.1. Inventário
+### 5.1. Inventário
 
 Operações e regras de negócio do inventário.
 
@@ -136,7 +121,7 @@ Operações e regras de negócio do inventário.
 sudo docker exec -it -e PYTHONPATH=/tmp/inventario-testes trab02_2026_2_12621cbs217 python -m pytest tests/test_inventario.py -v
 ```
 
-### 9.2. Cálculo de risco
+### 5.2. Cálculo de risco
 
 Matrizes, dependências e cálculo de risco.
 
@@ -144,7 +129,7 @@ Matrizes, dependências e cálculo de risco.
 sudo docker exec -it -e PYTHONPATH=/tmp/inventario-testes trab02_2026_2_12621cbs217 python -m pytest tests/test_risco.py -v
 ```
 
-### 9.3. Conferência matemática com NumPy
+### 5.3. Conferência matemática com NumPy
 
 Comparação independente dos resultados matemáticos.
 
@@ -152,7 +137,7 @@ Comparação independente dos resultados matemáticos.
 sudo docker exec -it -e PYTHONPATH=/tmp/inventario-testes trab02_2026_2_12621cbs217 python -m pytest tests/test_conferencia_numpy.py -v
 ```
 
-### 9.4. Extensibilidade
+### 5.4. Extensibilidade
 
 Novos tipos e expansão do sistema.
 
@@ -160,7 +145,7 @@ Novos tipos e expansão do sistema.
 sudo docker exec -it -e PYTHONPATH=/tmp/inventario-testes trab02_2026_2_12621cbs217 python -m pytest tests/test_extensibilidade.py -v
 ```
 
-### 9.5. Interface interativa
+### 5.5. Interface interativa
 
 Menus e comportamento da interface.
 
@@ -168,7 +153,7 @@ Menus e comportamento da interface.
 sudo docker exec -it -e PYTHONPATH=/tmp/inventario-testes trab02_2026_2_12621cbs217 python -m pytest tests/test_interface_rica.py -v
 ```
 
-### 9.6. Serviço HTTP
+### 5.6. Serviço HTTP
 
 Funcionamento do serviço e da API.
 
@@ -176,7 +161,7 @@ Funcionamento do serviço e da API.
 sudo docker exec -it -e PYTHONPATH=/tmp/inventario-testes trab02_2026_2_12621cbs217 python -m pytest tests/test_servico.py -v
 ```
 
-### 9.7. Auditoria
+### 5.7. Auditoria
 
 Registro de acessos e comportamento da auditoria.
 
@@ -184,7 +169,7 @@ Registro de acessos e comportamento da auditoria.
 sudo docker exec -it -e PYTHONPATH=/tmp/inventario-testes trab02_2026_2_12621cbs217 python -m pytest tests/test_auditoria.py -v
 ```
 
-### 9.8. Autenticação e proteção
+### 5.8. Autenticação e proteção
 
 Credenciais, rotas protegidas e respostas HTTP.
 
@@ -192,15 +177,15 @@ Credenciais, rotas protegidas e respostas HTTP.
 sudo docker exec -it -e PYTHONPATH=/tmp/inventario-testes trab02_2026_2_12621cbs217 python -m pytest tests/test_barreiras.py -v
 ```
 
-## 10. API e auditoria
+## 6. API e auditoria
 
-### 10.1. Contrato OpenAPI
+### 6.1. Contrato OpenAPI
 
 ```bash
 curl -fsS http://127.0.0.1:2217/openapi.json
 ```
 
-### 10.2. Controle de acesso
+### 6.2. Controle de acesso
 
 Consulta sem credencial a uma rota protegida. O código esperado é HTTP 401; a consulta pode gerar registro de auditoria.
 
@@ -208,7 +193,7 @@ Consulta sem credencial a uma rota protegida. O código esperado é HTTP 401; a 
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:2217/v1/ativos
 ```
 
-### 10.3. Logs do serviço
+### 6.3. Logs do serviço
 
 Últimos 20 registros do contêiner.
 
@@ -216,11 +201,11 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:2217/v1/ativos
 sudo docker logs --tail 20 trab02_2026_2_12621cbs217
 ```
 
-## 11. Execução local e qualidade do código
+## 7. Execução local e qualidade do código
 
 Comandos para Windows, executados na raiz do repositório do código.
 
-### 11.1. Obtenção do código (se ainda não estiver disponível)
+### 7.1. Obtenção do código (se ainda não estiver disponível)
 
 ```powershell
 git clone https://github.com/matheus-moreli/inventario-ativos-vulnerabilidades.git
@@ -231,7 +216,7 @@ git clone https://github.com/matheus-moreli/inventario-ativos-vulnerabilidades.g
 cd inventario-ativos-vulnerabilidades
 ```
 
-### 11.2. Instalação e execução
+### 7.2. Instalação e execução
 
 ```powershell
 .\iniciar.bat --instalar
@@ -242,7 +227,7 @@ cd inventario-ativos-vulnerabilidades
 .\iniciar.bat
 ```
 
-### 11.3. Testes no Windows
+### 7.3. Testes no Windows
 
 ```powershell
 .\iniciar.bat --testes
@@ -259,13 +244,13 @@ Exemplo de teste individual:
 .\.venv\Scripts\python.exe -m pytest tests/test_risco.py -v
 ```
 
-### 11.4. Formatação — Black
+### 7.4. Formatação — Black
 
 ```powershell
 .\.venv\Scripts\python.exe -m black --check .
 ```
 
-### 11.5. Análise estática — Flake8
+### 7.5. Análise estática — Flake8
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install flake8
@@ -276,7 +261,7 @@ Exemplo de teste individual:
 .\.venv\Scripts\python.exe -m flake8
 ```
 
-### 11.6. Validação do Docker Compose
+### 7.6. Validação do Docker Compose
 
 ```powershell
 docker compose config --quiet
@@ -284,7 +269,7 @@ docker compose config --quiet
 
 Verifica a configuração local sem iniciar ou recriar serviços.
 
-## 12. Integração contínua
+## 8. Integração contínua
 
 O pipeline automatizado verifica testes em Linux e Windows, estilo, formatação, construção da imagem Docker e disponibilidade da API em ambiente isolado.
 
@@ -293,7 +278,7 @@ O pipeline automatizado verifica testes em Linux e Windows, estilo, formatação
 - [Código dos testes](https://github.com/matheus-moreli/inventario-ativos-vulnerabilidades/tree/bb40a384/tests)
 - [Documentação de implantação](https://github.com/matheus-moreli/inventario-ativos-vulnerabilidades/blob/bb40a384/docs/implantacao-2217.md)
 
-## 13. Verificação final
+## 9. Verificação final
 
 Na sessão SSH do servidor, confirmação de que o contêiner e o serviço permanecem ativos após a demonstração.
 
@@ -311,4 +296,5 @@ Encerramento da conexão SSH, sem desligar o contêiner.
 ```bash
 exit
 ```
+
 
